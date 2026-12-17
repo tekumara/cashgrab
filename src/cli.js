@@ -3,6 +3,7 @@
 import { Command } from "commander";
 import { startBrowser } from "./browser-start.js";
 import { asbBalances } from "./asb-balances.js";
+import { asbLoans } from "./asb-loans.js";
 import { asbStatements } from "./asb-statements.js";
 import { bankwestBalances } from "./bankwest-balances.js";
 import { dodoInvoices } from "./dodo-invoices.js";
@@ -55,6 +56,13 @@ asb
 	.description("Print balances from the active ASB balances page")
 	.action(async () => {
 		await asbBalances();
+	});
+
+asb
+	.command("loans")
+	.description("Print home loan details from ASB Home Central")
+	.action(async () => {
+		await asbLoans();
 	});
 
 asb

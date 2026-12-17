@@ -4,7 +4,7 @@
 
 Supported:
 
-- **ASB** -- account balances and statement download
+- **ASB** -- account balances, home loans, and statement download
 - **Bankwest** -- account balances and transaction export (QIF)
 - **Dodo** -- invoice PDF download
 - **St.George** -- account balances and transaction export (CSV)
@@ -34,6 +34,14 @@ Requires a logged-in ASB FastNet Classic session.
 
 ```bash
 cashgrab asb balances
+```
+
+### Home Loans
+
+Prints loan details from ASB Home Central (excluding `Next repayment date`).
+
+```bash
+cashgrab asb loans
 ```
 
 ### Statement Download
