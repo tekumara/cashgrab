@@ -51,8 +51,95 @@ function formatCurrency(value) {
   }).format(value);
 }
 
-function accountIdFromButtonId(value) {
-  return normalizeText(value).replace(/^account-/, "");
+export function formatAsbAccountNumber(value) {
+  const normalized = normalizeText(value).replace(/^account-/, "");
+  if (!normalized) return "";
+
+  const depositMatch = normalized.match(/^(\d{2})(\d{4})(\d{7})(\d{2})$/);
+  if (depositMatch) {
+    const [, bank, branch, account, suffix] = depositMatch;
+    return `${bank}-${branch}-${account}-${suffix}`;
+  }
+
+  const loanMatch = normalized.match(/^(\d{2})(\d{4})(\d{7})(\d{2})(\d{3})$/);
+  if (loanMatch) {
+    const [, bank, branch, account, suffix, facility] = loanMatch;
+    return `${bank}-${branch}-${account}-${suffix} ${Number(facility)}`;
+  }
+
+  const cardMatch = normalized.match(/^(\d{4})(\d{4})(\d{4})(\d{4})$/);
+  if (cardMatch) {
+    const [, g1, g2, g3, g4] = cardMatch;
+    return `${g1}-${g2}-${g3}-${g4}`;
+  }
+
+  return normalized;
+}
+
+export function formatAsbBalancesReport(rawAccounts = []) {
+  const rows = rawAccounts.map((raw) => {
+    const accountNumber = formatAsbAccountNumber(
+      raw.testId ?? raw.accountNumber
+    );
+    const name = normalizeText(raw.name) || accountNumber || "-";
+    const currentBalanceValue = parseCurrency(raw.currentBalance);
+    const availableBalanceValue = parseCurrency(raw.availableBalance);
+    const note = normalizeText(raw.note);
+
+    return {
+      name,
+      accountNumber: accountNumber || "-",
+      currentBalance: formatCurrency(currentBalanceValue),
+      detail:
+        typeof availableBalanceValue === "number"
+          ? formatCurrency(availableBalanceValue)
+          : note || "-",
+    };
+  });
+
+  const columns = [
+    { key: "name", header: "Account", minWidth: 28 },
+    { key: "accountNumber", header: "Account Number", minWidth: 22 },
+    { key: "currentBalance", header: "Current Balance", minWidth: 18 },
+    { key: "detail", header: "Available / Detail", minWidth: 0 },
+  ];
+
+  const widths = columns.map((column, index) => {
+    if (index === columns.length - 1) return 0;
+    const maxValueLength = Math.max(
+      column.header.length,
+      ...rows.map((row) => row[column.key].length)
+    );
+    return Math.max(column.minWidth, maxValueLength + 3);
+  });
+
+  const formatRow = (row) =>
+    columns
+      .map((column, index) => {
+        const value = row[column.key];
+        return index === columns.length - 1
+          ? value
+          : value.padEnd(widths[index]);
+      })
+      .join("");
+
+  const headerLine = formatRow(
+    Object.fromEntries(columns.map((column) => [column.key, column.header]))
+  );
+  const maxLineLength = Math.max(
+    headerLine.length,
+    ...rows.map((row) => formatRow(row).length)
+  );
+
+  return [
+    "",
+    "ASB Account Balances",
+    "",
+    headerLine,
+    "─".repeat(maxLineLength),
+    ...rows.map(formatRow),
+    "",
+  ].join("\n");
 }
 
 function printNotLoggedIn({ currentUrl, pageTitle }) {
@@ -134,7 +221,7 @@ export async function asbBalances() {
 
     const accounts = hubDoc
       ? Array.from(hubDoc.querySelectorAll(cardSelector)).map((button) => ({
-          buttonId: button.id,
+          testId: button.getAttribute("data-testid") ?? "",
           name: text(button.querySelector("[class*='overline']")),
           currentBalance: text(
             button.querySelector(
@@ -163,31 +250,5 @@ export async function asbBalances() {
     printNoAccounts(data);
   }
 
-  const accounts = data.accounts.map((account) => ({
-    ...account,
-    accountId: accountIdFromButtonId(account.buttonId),
-    currentBalanceValue: parseCurrency(account.currentBalance),
-    availableBalanceValue: parseCurrency(account.availableBalance),
-  }));
-
-  const pad = (value, width) => String(value ?? "-").padEnd(width);
-
-  console.log("\nASB Account Balances\n");
-  console.log(
-    `${pad("Account", 28)} ${pad("Account ID", 20)} ${pad("Current Balance", 18)} Available / Detail`
-  );
-  console.log("─".repeat(96));
-
-  for (const account of accounts) {
-    const secondaryDisplay =
-      typeof account.availableBalanceValue === "number"
-        ? formatCurrency(account.availableBalanceValue)
-        : account.note || "-";
-
-    console.log(
-      `${pad(account.name || account.accountId || "-", 28)} ${pad(account.accountId || "-", 20)} ${pad(formatCurrency(account.currentBalanceValue), 18)} ${secondaryDisplay}`
-    );
-  }
-
-  console.log();
+  console.log(formatAsbBalancesReport(data.accounts));
 }
